@@ -1,0 +1,656 @@
+<!DOCTYPE html>
+<html lang="my">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Shan Koe Mee Table</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    body {
+      margin: 0;
+      padding: 0;
+      background: #140b05;
+      color: #ffffff;
+      font-family: sans-serif;
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
+
+    .table-wrap {
+      width: 100%;
+      max-width: 480px;
+      min-height: 100vh;
+      background: radial-gradient(circle at center, #176e43 0%, #08301c 90%);
+      border: 8px solid #361d0e;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 10px;
+      gap: 8px;
+    }
+
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: rgba(0, 0, 0, 0.4);
+      padding: 8px 10px;
+      border-radius: 12px;
+      gap: 6px;
+    }
+
+    .title {
+      font-size: 13px;
+      font-weight: bold;
+      color: #f6c954;
+    }
+
+    .bot-controls {
+      display: flex;
+      gap: 6px;
+    }
+
+    .mini-btn {
+      padding: 6px 10px;
+      font-size: 12px;
+      font-weight: bold;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+
+    .btn-add-bot {
+      background: #38bdf8;
+      color: #082f49;
+    }
+
+    .btn-rem-bot {
+      background: #e2e8f0;
+      color: #0f172a;
+    }
+
+    .seats-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+    }
+
+    .seat {
+      background: rgba(0, 0, 0, 0.35);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      border-radius: 10px;
+      padding: 6px 4px;
+      min-height: 105px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .seat.is-you {
+      border-color: #f6c954;
+      background: rgba(246, 201, 84, 0.15);
+    }
+
+    .seat.is-bot {
+      border-style: dashed;
+      border-color: #38bdf8;
+    }
+
+    .seat-name {
+      font-size: 11px;
+      font-weight: bold;
+      color: #ffffff;
+    }
+
+    .seat.is-you .seat-name {
+      color: #f6c954;
+    }
+
+    .seat-score {
+      font-size: 10px;
+      background: rgba(0, 0, 0, 0.6);
+      padding: 2px 6px;
+      border-radius: 8px;
+      margin-top: 3px;
+      color: #f8fafc;
+    }
+
+    .seat-score.win {
+      background: #059669;
+      color: #ffffff;
+      font-weight: bold;
+    }
+
+    .seat-score.shan {
+      background: #d97706;
+      color: #ffffff;
+      font-weight: bold;
+    }
+
+    .mini-cards {
+      display: flex;
+      justify-content: center;
+      margin-top: 6px;
+      gap: 2px;
+    }
+
+    .card-mini {
+      width: 32px;
+      height: 46px;
+      border-radius: 5px;
+      background: #fffdf9;
+      color: #111827;
+      border: 1px solid #cbd5e1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      font-size: 11px;
+      font-weight: bold;
+      line-height: 1.1;
+    }
+
+    .card-mini.back {
+      background: #991b1b;
+      color: #fef2f2;
+      border-color: #fecaca;
+    }
+
+    .card-mini.red {
+      color: #c81e1e;
+    }
+
+    .center-area {
+      text-align: center;
+      background: rgba(0, 0, 0, 0.3);
+      border: 1px dashed rgba(246, 201, 84, 0.4);
+      border-radius: 12px;
+      padding: 8px;
+    }
+
+    .center-msg {
+      font-size: 13px;
+      font-weight: bold;
+      color: #f6c954;
+    }
+
+    .center-sub {
+      font-size: 11px;
+      color: #e2e8f0;
+      margin-top: 3px;
+    }
+
+    .detail-box {
+      min-height: 105px;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .card-big {
+      width: 72px;
+      height: 102px;
+      border-radius: 8px;
+      background: #fffdf9;
+      color: #111827;
+      border: 1px solid #cbd5e1;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 6px;
+      font-weight: bold;
+      cursor: pointer;
+      box-shadow: 0 4px 10px rgba(0, 0, 0, 0.5);
+    }
+
+    .card-big.back {
+      background: #991b1b;
+      color: #fef2f2;
+      border-color: #fecaca;
+      justify-content: center;
+      align-items: center;
+      font-size: 20px;
+    }
+
+    .card-big.red {
+      color: #c81e1e;
+    }
+
+    .card-big .top {
+      font-size: 14px;
+      text-align: left;
+      line-height: 1.1;
+    }
+
+    .card-big .mid {
+      font-size: 28px;
+      text-align: center;
+      line-height: 1;
+    }
+
+    .card-big .bot {
+      font-size: 14px;
+      text-align: right;
+      line-height: 1.1;
+      transform: rotate(180deg);
+    }
+
+    .actions {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+
+    .actions button {
+      padding: 12px 6px;
+      border: none;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+
+    button:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .b-deal { background: #facc15; color: #1c1917; }
+    .b-draw { background: #10b981; color: #ffffff; }
+    .b-open { background: #ef4444; color: #ffffff; }
+  </style>
+</head>
+<body>
+  <div class="table-wrap">
+    <div class="header">
+      <div class="title" id="tableTitle">ရှမ်းကိုးမီး (1/6)</div>
+      <div class="bot-controls">
+        <button type="button" class="mini-btn btn-add-bot" id="btnAddBot">+ Bot ထည့်</button>
+        <button type="button" class="mini-btn btn-rem-bot" id="btnRemBot">- Bot ဖြုတ်</button>
+      </div>
+    </div>
+
+    <div class="seats-row" id="topSeats"></div>
+
+    <div class="center-area">
+      <div class="center-msg" id="centerMsg">ဖဲဝေရန် "ကဒ်ဝေမယ်" ကို နှိပ်ပါ</div>
+      <div class="center-sub" id="centerSub">၂ ရွက် 8/9 တန်းလှန် • ♠ &gt; ♥ &gt; ♦ &gt; ♣ အနိုင်ခွဲ</div>
+    </div>
+
+    <div class="seats-row" id="bottomSeats"></div>
+
+    <div class="detail-box" id="detailHand"></div>
+
+    <div class="actions">
+      <button type="button" class="b-deal" id="btnDeal">ကဒ်ဝေမယ်</button>
+      <button type="button" class="b-draw" id="btnDraw" disabled>ကဒ်ဆွဲမယ်</button>
+      <button type="button" class="b-open" id="btnOpen" disabled>အကုန်လှန်မယ်</button>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      var SUITS = [
+        { code: "S", sym: "♠", rankVal: 4, red: false },
+        { code: "H", sym: "♥", rankVal: 3, red: true },
+        { code: "D", sym: "♦", rankVal: 2, red: true },
+        { code: "C", sym: "♣", rankVal: 1, red: false }
+      ];
+      var RANKS = ["A", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K"];
+
+      var params = new URLSearchParams(window.location.search || "");
+      var rawPlayers = params.get("players");
+      var realNames = [];
+
+      if (rawPlayers) {
+        realNames = rawPlayers
+          .split(",")
+          .map(function (n) { return decodeURIComponent(n).trim(); })
+          .filter(Boolean)
+          .slice(0, 6);
+      }
+      if (realNames.length === 0) {
+        realNames = ["Player 1"];
+      }
+
+      var seats = realNames.map(function (name, idx) {
+        return {
+          id: idx,
+          name: name,
+          isBot: false,
+          cards: [],
+          statusText: "အသင့်",
+          badgeClass: ""
+        };
+      });
+
+      var mySeatIndex = 0;
+      var deck = [];
+      var roundInProgress = false;
+      var revealedAll = false;
+
+      function makeDeck() {
+        var d = [];
+        for (var s = 0; s < SUITS.length; s++) {
+          for (var r = 0; r < RANKS.length; r++) {
+            d.push({ rank: RANKS[r], suit: SUITS[s], flipped: false });
+          }
+        }
+        for (var i = d.length - 1; i > 0; i--) {
+          var j = Math.floor(Math.random() * (i + 1));
+          var tmp = d[i];
+          d[i] = d[j];
+          d[j] = tmp;
+        }
+        return d;
+      }
+
+      function pts(rank) {
+        if (rank === "A") return 1;
+        if (rank === "10" || rank === "J" || rank === "Q" || rank === "K") return 0;
+        return Number(rank);
+      }
+
+      function highestSuitVal(cards) {
+        var maxV = 0;
+        for (var i = 0; i < cards.length; i++) {
+          if (cards[i].suit.rankVal > maxV) {
+            maxV = cards[i].suit.rankVal;
+          }
+        }
+        return maxV;
+      }
+
+      function suitSymFromVal(val) {
+        if (val === 4) return "♠";
+        if (val === 3) return "♥";
+        if (val === 2) return "♦";
+        return "♣";
+      }
+
+      function evalHand(cards) {
+        if (!cards.length) {
+          return { score: 0, suitVal: 0, text: "0 မှတ်", power: 0, isShan: false };
+        }
+        var rawSum = 0;
+        for (var i = 0; i < cards.length; i++) {
+          rawSum += pts(cards[i].rank);
+        }
+        var score = rawSum % 10;
+        var suitVal = highestSuitVal(cards);
+        var sameSuit = cards.every(function (c) { return c.suit.code === cards[0].suit.code; });
+        var triple = cards.length === 3 && cards[0].rank === cards[1].rank && cards[1].rank === cards[2].rank;
+
+        if (triple) {
+          return {
+            score: score,
+            suitVal: suitVal,
+            text: "သုံးပြား (" + score + " • " + suitSymFromVal(suitVal) + ")",
+            power: 10000 + score * 10 + suitVal,
+            isShan: true
+          };
+        }
+        if (cards.length === 2 && (score === 8 || score === 9) && sameSuit) {
+          return {
+            score: score,
+            suitVal: suitVal,
+            text: "၂ ကဒ်ရှမ်း (" + score + " • " + suitSymFromVal(suitVal) + ")",
+            power: 5000 + score * 10 + suitVal,
+            isShan: true
+          };
+        }
+        if (cards.length === 3 && (score === 8 || score === 9) && sameSuit) {
+          return {
+            score: score,
+            suitVal: suitVal,
+            text: "၃ ကဒ်ရှမ်း (" + score + " • " + suitSymFromVal(suitVal) + ")",
+            power: 6000 + score * 10 + suitVal,
+            isShan: true
+          };
+        }
+        return {
+          score: score,
+          suitVal: suitVal,
+          text: score + " မှတ် (" + suitSymFromVal(suitVal) + ")",
+          power: score * 10 + suitVal,
+          isShan: false
+        };
+      }
+
+      function isTwoCardEightOrNine(cards) {
+        if (!cards || cards.length !== 2) return false;
+        var sum = pts(cards[0].rank) + pts(cards[1].rank);
+        var score = sum % 10;
+        return score === 8 || score === 9;
+      }
+
+      function updateButtonsAndTitle() {
+        var total = seats.length;
+        var botCount = seats.filter(function (s) { return s.isBot; }).length;
+        document.getElementById("tableTitle").textContent = "ရှမ်းကိုးမီး (" + total + "/6)";
+        document.getElementById("btnAddBot").disabled = roundInProgress || total >= 6;
+        document.getElementById("btnRemBot").disabled = roundInProgress || botCount === 0;
+      }
+
+      function renderSeats() {
+        var topEl = document.getElementById("topSeats");
+        var botEl = document.getElementById("bottomSeats");
+        topEl.innerHTML = "";
+        botEl.innerHTML = "";
+
+        seats.forEach(function (s, idx) {
+          var div = document.createElement("div");
+          div.className = "seat" + (idx === mySeatIndex ? " is-you" : "") + (s.isBot ? " is-bot" : "");
+
+          var nameEl = document.createElement("div");
+          nameEl.className = "seat-name";
+          nameEl.textContent = (idx === mySeatIndex ? "★ " : (s.isBot ? "🤖 " : "")) + s.name;
+
+          var scoreEl = document.createElement("div");
+          scoreEl.className = "seat-score " + s.badgeClass;
+          scoreEl.textContent = s.statusText;
+
+          var miniWrap = document.createElement("div");
+          miniWrap.className = "mini-cards";
+
+          s.cards.forEach(function (c) {
+            var showFace = revealedAll || (idx === mySeatIndex && c.flipped);
+            var mCard = document.createElement("div");
+            if (showFace) {
+              mCard.className = "card-mini" + (c.suit.red ? " red" : "");
+              mCard.innerHTML = "<span>" + c.rank + "</span><span>" + c.suit.sym + "</span>";
+            } else {
+              mCard.className = "card-mini back";
+              mCard.textContent = "✦";
+            }
+            miniWrap.appendChild(mCard);
+          });
+
+          div.appendChild(nameEl);
+          div.appendChild(scoreEl);
+          div.appendChild(miniWrap);
+
+          if (idx < 3) topEl.appendChild(div);
+          else botEl.appendChild(div);
+        });
+      }
+
+      function renderDetailHand() {
+        var box = document.getElementById("detailHand");
+        box.innerHTML = "";
+        var mine = seats[mySeatIndex];
+        if (!mine) return;
+
+        mine.cards.forEach(function (c, cIdx) {
+          var showFace = revealedAll ? true : c.flipped;
+          var el = document.createElement("div");
+
+          if (showFace) {
+            el.className = "card-big" + (c.suit.red ? " red" : "");
+            el.innerHTML =
+              '<div class="top">' + c.rank + "<br>" + c.suit.sym + "</div>" +
+              '<div class="mid">' + c.suit.sym + "</div>" +
+              '<div class="bot">' + c.rank + "<br>" + c.suit.sym + "</div>";
+          } else {
+            el.className = "card-big back";
+            el.textContent = "✦";
+          }
+
+          el.onclick = function () {
+            mine.cards[cIdx].flipped = !mine.cards[cIdx].flipped;
+            renderAll();
+          };
+
+          box.appendChild(el);
+        });
+      }
+
+      function renderAll() {
+        updateButtonsAndTitle();
+        renderSeats();
+        renderDetailHand();
+      }
+
+      document.getElementById("btnAddBot").onclick = function () {
+        if (roundInProgress || seats.length >= 6) return;
+        var botNum = seats.filter(function (s) { return s.isBot; }).length + 1;
+        seats.push({
+          id: seats.length,
+          name: "Bot " + botNum,
+          isBot: true,
+          cards: [],
+          statusText: "Bot အသင့်",
+          badgeClass: ""
+        });
+        renderAll();
+      };
+
+      document.getElementById("btnRemBot").onclick = function () {
+        if (roundInProgress) return;
+        for (var i = seats.length - 1; i >= 0; i--) {
+          if (seats[i].isBot) {
+            seats.splice(i, 1);
+            break;
+          }
+        }
+        renderAll();
+      };
+
+      document.getElementById("btnDeal").onclick = function () {
+        deck = makeDeck();
+        roundInProgress = true;
+        revealedAll = false;
+
+        seats.forEach(function (s, idx) {
+          s.cards = [deck.pop(), deck.pop()];
+          var autoFlip = idx === mySeatIndex && isTwoCardEightOrNine(s.cards);
+          if (autoFlip) {
+            s.cards.forEach(function (c) { c.flipped = true; });
+          }
+          s.statusText = idx === mySeatIndex ? "ဖဲနှိပ်ကြည့်ပါ" : "ဖဲမှောက်ထားသည်";
+          s.badgeClass = "";
+        });
+
+        var myCards = seats[mySeatIndex] ? seats[mySeatIndex].cards : [];
+        var instant89 = isTwoCardEightOrNine(myCards);
+
+        if (instant89) {
+          var myEv = evalHand(myCards);
+          document.getElementById("centerMsg").textContent = "၂ ရွက် " + myEv.score + " မှတ် ရလို့ တန်းလှန်လိုက်ပြီ!";
+          document.getElementById("centerSub").textContent = "'အကုန်လှန်မယ်' ကို နှိပ်ပြီး ယှဉ်ကြည့်ပါ";
+          document.getElementById("btnDraw").disabled = true;
+        } else {
+          document.getElementById("centerMsg").textContent = seats.length + " ယောက်ကို ဖဲဝေပြီးပါပြီ";
+          document.getElementById("centerSub").textContent = "ဖဲချပ်နှိပ်ကြည့်ပြီး ဆွဲမလား/လှန်မလား ရွေးပါ";
+          document.getElementById("btnDraw").disabled = false;
+        }
+
+        document.getElementById("btnDeal").disabled = true;
+        document.getElementById("btnOpen").disabled = false;
+
+        renderAll();
+      };
+
+      document.getElementById("btnDraw").onclick = function () {
+        if (!roundInProgress) return;
+        var mine = seats[mySeatIndex];
+        if (mine.cards.length < 3 && deck.length) {
+          var extra = deck.pop();
+          extra.flipped = true;
+          mine.cards.push(extra);
+        }
+
+        seats.forEach(function (s, idx) {
+          if (idx !== mySeatIndex && s.isBot && s.cards.length < 3 && deck.length) {
+            if (isTwoCardEightOrNine(s.cards)) return;
+            var cur = evalHand(s.cards);
+            if (!cur.isShan && cur.score <= 4) {
+              s.cards.push(deck.pop());
+              s.statusText = "Bot ကဒ်ဆွဲပြီး";
+            }
+          }
+        });
+
+        document.getElementById("btnDraw").disabled = true;
+        renderAll();
+      };
+
+      document.getElementById("btnOpen").onclick = function () {
+        if (!roundInProgress) return;
+        roundInProgress = false;
+        revealedAll = true;
+
+        seats.forEach(function (s, idx) {
+          if (idx !== mySeatIndex && s.isBot && s.cards.length < 3 && deck.length) {
+            if (!isTwoCardEightOrNine(s.cards)) {
+              var cur = evalHand(s.cards);
+              if (!cur.isShan && cur.score <= 4) {
+                s.cards.push(deck.pop());
+              }
+            }
+          }
+          s.cards.forEach(function (c) { c.flipped = true; });
+        });
+
+        var bestIdx = 0;
+        var evals = seats.map(function (s) { return evalHand(s.cards); });
+
+        for (var i = 1; i < evals.length; i++) {
+          if (evals[i].power > evals[bestIdx].power) {
+            bestIdx = i;
+          }
+        }
+
+        seats.forEach(function (s, idx) {
+          var ev = evals[idx];
+          var isWin = idx === bestIdx;
+          s.statusText = ev.text + (isWin ? " ★" : "");
+          s.badgeClass = ev.isShan ? "shan" : (isWin ? "win" : "");
+        });
+
+        var winSeat = seats[bestIdx];
+        document.getElementById("centerMsg").textContent =
+          "အနိုင်ရသူ: " + winSeat.name + " (" + suitSymFromVal(evals[bestIdx].suitVal) + ")";
+        document.getElementById("centerSub").textContent = "နောက်တစ်ပွဲအတွက် 'ကဒ်ဝေမယ်' ကို ထပ်နှိပ်ပါ";
+
+        document.getElementById("btnDeal").disabled = false;
+        document.getElementById("btnDraw").disabled = true;
+        document.getElementById("btnOpen").disabled = true;
+
+        renderAll();
+      };
+
+      renderAll();
+    })();
+  </script>
+</body>
+  </html>
+  
