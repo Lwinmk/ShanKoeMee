@@ -119,8 +119,11 @@
         window.Telegram.WebApp.expand();
       }
 
-      const myId = tgUser && tgUser.id ? "u_" + tgUser.id : "p_" + Math.random().toString(36).slice(2, 8);
-      const myName = (tgUser && tgUser.first_name) ? tgUser.first_name : ("Player_" + myId.slice(-3));
+      const storedSession = sessionStorage.getItem("skm_session_id") || ("s_" + Math.random().toString(36).slice(2, 8));
+      sessionStorage.setItem("skm_session_id", storedSession);
+
+      const myId = tgUser && tgUser.id ? ("u_" + tgUser.id + "_" + storedSession) : ("p_" + storedSession);
+      const myName = (tgUser && tgUser.first_name) ? tgUser.first_name : ("Player_" + storedSession.slice(-3));
       document.getElementById("playerInfo").textContent = "ကစားသူ: " + myName;
 
       // ♠️ > ♥️ > ♦️ > ♣️
@@ -135,6 +138,7 @@
       let currentCode = null;
       let latestRoom = null;
       let fb = null;
+      let unsubscribeRoom = null;
       const localRooms = {};
 
       function cardPoint(rank) {
@@ -161,7 +165,7 @@
       function compareHands(a, b) {
         if (a.isNatural !== b.isNatural) return a.isNatural ? 1 : -1;
         if (a.score !== b.score) return a.score - b.score;
-        return a.maxSuit - b.maxSuit; // ♠️ > ♥️ > ♦️ > ♣️
+        return a.maxSuit - b.maxSuit;
       }
 
       function createDeck() {
@@ -211,7 +215,7 @@
         if (!seat.cards || !seat.cards.length) return false;
         if (room.phase === "finished") return true;
         const ev = evaluateHand(seat.cards);
-        if (ev.isNatural) return true; // 8 သို့မဟုတ် 9 ရရင် Auto လှန်မယ်
+        if (ev.isNatural) return true;
         if (!seat.isBot && seat.id === myId && seat.revealed) return true;
         return false;
       }
@@ -251,10 +255,11 @@
           const winnerNames = seats.filter(s => winnerIds.includes(s.id)).map(s => s.name).join(", ");
           document.getElementById("roundBanner").textContent = "🏆 အနိုင်ရသူ: " + winnerNames + " (♠️ > ♥️ > ♦️ > ♣️)";
         } else {
+          const namesList = seats.map(s => s.name).join(", ");
           document.getElementById("roundBanner").textContent =
             room.phase === "dealt"
               ? "ကဒ်မှောက်ထားသည် — ကိုယ့်ကဒ်ကို 'ငါ့ကဒ်လှန်မယ်' နှိပ်ကြည့်ပါ (8/9 တန်းလှန် Auto လှန်သည်)"
-              : "Bot ထည့်ပြီး (သို့မဟုတ် လူစုံလျှင်) 'ကဒ်ဝေမယ် (၂ ရွက်)' ကို နှိပ်ပါ";
+              : ("ဝိုင်းထဲရှိသူများ (" + seats.length + "/6): " + namesList + " — 'ကဒ်ဝေမယ် (၂ ရွက်)' နှိပ်ပါ");
         }
 
         const grid = document.getElementById("seatsGrid");
@@ -334,9 +339,13 @@
       function listenRoom(code) {
         currentCode = code;
         document.getElementById("roomInfo").textContent = "Room: " + code;
+        if (typeof unsubscribeRoom === "function") {
+          unsubscribeRoom();
+          unsubscribeRoom = null;
+        }
         if (localRooms[code]) render(localRooms[code]);
         if (fb) {
-          fb.onValue(fb.ref(fb.db, "rooms/" + code), (snap) => {
+          unsubscribeRoom = fb.onValue(fb.ref(fb.db, "rooms/" + code), (snap) => {
             if (snap.exists()) {
               const val = snap.val();
               localRooms[code] = val;
@@ -367,13 +376,18 @@
             alert("Room Code ရိုက်ထည့်ပါ ကိုကြီး");
             return;
           }
-          let data = localRooms[code] || null;
-          if (!data && fb) {
-            const snap = await fb.get(fb.ref(fb.db, "rooms/" + code));
-            if (snap.exists()) data = snap.val();
+          let data = null;
+          if (fb) {
+            try {
+              const snap = await fb.get(fb.ref(fb.db, "rooms/" + code));
+              if (snap.exists()) data = snap.val();
+            } catch (e) {
+              document.getElementById("roundBanner").textContent = "Read Error: " + (e.message || e);
+            }
           }
+          if (!data && localRooms[code]) data = localRooms[code];
           if (!data) {
-            alert("ဒီ Room Code မတွေ့ပါဘူး ကိုကြီး");
+            alert("ဒီ Room Code မတွေ့ပါဘူး ကိုကြီး (DB: ချိတ်ဆက်ပြီး ဖြစ်မဖြစ်လည်း စစ်ပါ)");
             return;
           }
           const humans = Object.assign({}, data.players || {});
@@ -523,11 +537,4 @@
 
       const app = initializeApp(firebaseConfig);
       const db = getDatabase(app);
-      window.__skmAttachFirebase({ db, ref, set, get, update, onValue });
-    } catch (e) {
-      const el = document.getElementById("dbStatus");
-      if (el) el.textContent = "DB: Local Mode";
-    }
-  </script>
-</body>
-</html>
+    
