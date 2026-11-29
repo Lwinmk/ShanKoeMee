@@ -72,7 +72,7 @@
       box-shadow: 0 2px 6px rgba(0,0,0,0.3);
     }
     .playing-card.red { color: #c62828; }
-    .status { font-size: 13px; color: #ffe082; min-height: 20px; }
+    .status { font-size: 13px; color: #ffe082; min-height: 20px; word-break: break-word; }
   </style>
 </head>
 <body>
@@ -80,286 +80,375 @@
     <div class="card-box">
       <h2 style="margin:0 0 8px 0;">🃏 ရှမ်းကိုးမီး ဖဲဝိုင်း (လူ ၆ ယောက်အထိ)</h2>
       <div class="row">
-        <button id="createRoomBtn" class="accent">ဝိုင်းအသစ်ဖွင့်မယ်</button>
-        <input id="roomCodeInput" placeholder="Room Code" maxlength="6" />
-        <button id="joinRoomBtn">ဝိုင်းထဲဝင်မယ်</button>
+        <button id="createRoomBtn" class="accent" onclick="window.__skm.createRoom()">ဝိုင်းအသစ်ဖွင့်မယ်</button>
+        <input id="roomCodeInput" placeholder="ROOM CODE" maxlength="6" />
+        <button id="joinRoomBtn" onclick="window.__skm.joinRoom()">ဝိုင်းထဲဝင်မယ်</button>
       </div>
       <div class="row" style="margin-top:8px;">
         <span id="roomInfo" class="badge">Room: မရွေးရသေးပါ</span>
-        <span id="playerInfo" class="badge"></span>
+        <span id="playerInfo" class="badge">ကစားသူ: Player</span>
+        <span id="dbStatus" class="badge">DB: စစ်ဆေးနေဆဲ...</span>
       </div>
     </div>
 
     <div class="card-box">
       <div class="row">
-        <button id="addBotBtn">+ Bot ထည့်</button>
-        <button id="removeBotBtn" class="secondary">- Bot ဖြုတ်</button>
-        <button id="dealBtn" class="accent">ကဒ်ဝေမယ် (၂ ရွက်)</button>
-        <button id="drawThirdBtn" disabled>၃ ရွက်မြောက် ဆွဲမယ်</button>
+        <button id="addBotBtn" onclick="window.__skm.addBot()">+ Bot ထည့်</button>
+        <button id="removeBotBtn" class="secondary" onclick="window.__skm.removeBot()">- Bot ဖြုတ်</button>
+        <button id="dealBtn" class="accent" onclick="window.__skm.deal()">ကဒ်ဝေမယ် (၂ ရွက်)</button>
+        <button id="drawThirdBtn" disabled onclick="window.__skm.drawThird()">၃ ရွက်မြောက် ဆွဲမယ်</button>
       </div>
-      <div id="roundBanner" class="status" style="margin-top:8px;">ဝိုင်းဖွင့်ပါ သို့မဟုတ် Room Code ထည့်ပြီး ဝင်ပါ။</div>
+      <div id="roundBanner" class="status" style="margin-top:8px;">'ဝိုင်းအသစ်ဖွင့်မယ်' ကို နှိပ်ပြီး စတင်ပါ။</div>
       <div id="seatsGrid" class="seats"></div>
     </div>
   </div>
 
-  <script type="module">
-    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-    import { getDatabase, ref, set, get, update, onValue } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
-
-    const firebaseConfig = {
-      apiKey: "AIzaSyDAjnilVZmmum359JKS3M4PdbnOos5HE0k",
-      authDomain: "shankoemee-live.firebaseapp.com",
-      databaseURL: "https://shankoemee-live-default-rtdb.asia-southeast1.firebasedatabase.app",
-      projectId: "shankoemee-live",
-      storageBucket: "shankoemee-live.firebasestorage.app",
-      messagingSenderId: "116563201461",
-      appId: "1:116563201461:web:0fb910a11cd843a2ff9dfc",
-      measurementId: "G-96H7B3M0B9"
-    };
-
-    const app = initializeApp(firebaseConfig);
-    const db = getDatabase(app);
-
-    const tgUser = window.Telegram?.WebApp?.initDataUnsafe?.user;
-    if (window.Telegram?.WebApp) window.Telegram.WebApp.expand();
-
-    const myId = tgUser?.id ? `u_${tgUser.id}` : `p_${Math.random().toString(36).slice(2, 8)}`;
-    const myName = tgUser?.first_name || `Player_${myId.slice(-3)}`;
-    document.getElementById("playerInfo").textContent = `ကစားသူ: ${myName}`;
-
-    let currentCode = null;
-    let latestRoom = null;
-
-    const SUITS = [
-      { key: "C", symbol: "♣", rank: 1, red: false },
-      { key: "D", symbol: "♦", rank: 2, red: true },
-      { key: "H", symbol: "♥", rank: 3, red: true },
-      { key: "S", symbol: "♠", rank: 4, red: false }
-    ];
-    const RANKS = ["A", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K"];
-
-    function cardPoint(rank) {
-      if (rank === "A") return 1;
-      if (["10", "J", "Q", "K"].includes(rank)) return 0;
-      return Number(rank);
-    }
-
-    function evaluateHand(cards = []) {
-      if (!cards.length) return { score: 0, isNatural: false, maxSuit: 0, label: "-" };
-      const sum = cards.reduce((acc, c) => acc + cardPoint(c.rank), 0);
-      const score = sum % 10;
-      const isNatural = cards.length === 2 && (score === 8 || score === 9);
-      const maxSuit = Math.max(...cards.map(c => c.suitRank));
-      return {
-        score,
-        isNatural,
-        maxSuit,
-        label: isNatural ? `တန်းလှန် (${score} မှတ်)` : `${score} မှတ်`
-      };
-    }
-
-    function compareHands(a, b) {
-      if (a.isNatural !== b.isNatural) return a.isNatural ? 1 : -1;
-      if (a.score !== b.score) return a.score - b.score;
-      return a.maxSuit - b.maxSuit;
-    }
-
-    function createDeck() {
-      const deck = [];
-      for (const s of SUITS) {
-        for (const r of RANKS) {
-          deck.push({ rank: r, suit: s.symbol, suitRank: s.rank, red: s.red });
-        }
+  <script>
+    (function () {
+      const tgUser = window.Telegram && window.Telegram.WebApp && window.Telegram.WebApp.initDataUnsafe
+        ? window.Telegram.WebApp.initDataUnsafe.user
+        : null;
+      if (window.Telegram && window.Telegram.WebApp && window.Telegram.WebApp.expand) {
+        window.Telegram.WebApp.expand();
       }
-      for (let i = deck.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1));
-        [deck[i], deck[j]] = [deck[j], deck[i]];
+
+      const myId = tgUser && tgUser.id ? "u_" + tgUser.id : "p_" + Math.random().toString(36).slice(2, 8);
+      const myName = (tgUser && tgUser.first_name) ? tgUser.first_name : ("Player_" + myId.slice(-3));
+      document.getElementById("playerInfo").textContent = "ကစားသူ: " + myName;
+
+      const SUITS = [
+        { key: "C", symbol: "♣", rank: 1, red: false },
+        { key: "D", symbol: "♦", rank: 2, red: true },
+        { key: "H", symbol: "♥", rank: 3, red: true },
+        { key: "S", symbol: "♠", rank: 4, red: false }
+      ];
+      const RANKS = ["A", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K"];
+
+      let currentCode = null;
+      let latestRoom = null;
+      let fb = null;
+      const localRooms = {};
+
+      function cardPoint(rank) {
+        if (rank === "A") return 1;
+        if (["10", "J", "Q", "K"].includes(rank)) return 0;
+        return Number(rank);
       }
-      return deck;
-    }
 
-    function genRoomCode() {
-      const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-      return Array.from({ length: 6 }, () => chars[Math.floor(Math.random() * chars.length)]).join("");
-    }
+      function evaluateHand(cards) {
+        cards = cards || [];
+        if (!cards.length) return { score: 0, isNatural: false, maxSuit: 0, label: "-" };
+        const sum = cards.reduce((acc, c) => acc + cardPoint(c.rank), 0);
+        const score = sum % 10;
+        const isNatural = cards.length === 2 && (score === 8 || score === 9);
+        const maxSuit = Math.max(...cards.map(c => c.suitRank));
+        return {
+          score,
+          isNatural,
+          maxSuit,
+          label: isNatural ? "တန်းလှန် (" + score + " မှတ်)" : score + " မှတ်"
+        };
+      }
 
-    function buildSeats(room) {
-      const humans = Object.entries(room.players || {}).map(([id, p]) => ({
-        id,
-        name: p.name,
-        isBot: false,
-        cards: p.cards || []
-      }));
-      const bots = (room.bots || []).map((b, idx) => ({
-        id: b.id || `bot_${idx + 1}`,
-        name: b.name || `Bot ${idx + 1}`,
-        isBot: true,
-        cards: b.cards || []
-      }));
-      return [...humans, ...bots].slice(0, 6);
-    }
+      function compareHands(a, b) {
+        if (a.isNatural !== b.isNatural) return a.isNatural ? 1 : -1;
+        if (a.score !== b.score) return a.score - b.score;
+        return a.maxSuit - b.maxSuit;
+      }
 
-    function render(room) {
-      latestRoom = room;
-      const seats = buildSeats(room);
-      const me = seats.find(s => s.id === myId);
-      const canDrawThird = Boolean(
-        room.phase === "dealt" &&
-        me &&
-        me.cards.length === 2 &&
-        !evaluateHand(me.cards).isNatural
-      );
-      document.getElementById("drawThirdBtn").disabled = !canDrawThird;
-
-      let winnerIds = [];
-      if (room.phase === "finished" && seats.length > 0) {
-        let best = seats[0];
-        let bestEval = evaluateHand(best.cards);
-        winnerIds = [best.id];
-        for (let i = 1; i < seats.length; i++) {
-          const cur = seats[i];
-          const curEval = evaluateHand(cur.cards);
-          const cmp = compareHands(curEval, bestEval);
-          if (cmp > 0) {
-            best = cur;
-            bestEval = curEval;
-            winnerIds = [cur.id];
-          } else if (cmp === 0) {
-            winnerIds.push(cur.id);
+      function createDeck() {
+        const deck = [];
+        for (const s of SUITS) {
+          for (const r of RANKS) {
+            deck.push({ rank: r, suit: s.symbol, suitRank: s.rank, red: s.red });
           }
         }
-        const winnerNames = seats.filter(s => winnerIds.includes(s.id)).map(s => s.name).join(", ");
-        document.getElementById("roundBanner").textContent = `🏆 အနိုင်ရသူ: ${winnerNames}`;
-      } else {
-        document.getElementById("roundBanner").textContent =
-          room.phase === "dealt"
-            ? ၂ ရွက် ဝေပြီးပါပြီ — ၃ ရွက်မြောက် ဆွဲနိုင်ပါတယ်
-            : "ကစားသူများ စုံလျှင် 'ကဒ်ဝေမယ်' ကို နှိပ်ပါ";
-      }
-
-      const grid = document.getElementById("seatsGrid");
-      grid.innerHTML = "";
-      seats.forEach(seat => {
-        const ev = evaluateHand(seat.cards);
-        const div = document.createElement("div");
-        div.className = "seat" + (winnerIds.includes(seat.id) ? " winner" : "");
-
-        const cardsHtml = (seat.cards || [])
-          .map(c => `<div class="playing-card ${c.red ? "red" : ""}">${c.rank}${c.suit}</div>`)
-          .join("");
-
-        div.innerHTML = `
-          <div class="seat-header">
-            <strong>${seat.name}</strong>
-            <span class="badge">${seat.isBot ? "🤖 Bot" : "👤 လူ"}</span>
-          </div>
-          <div class="cards">${cardsHtml || '<span style="opacity:.5;font-size:12px;">ကဒ်မရှိသေးပါ</span>'}</div>
-          <div class="status">${seat.cards?.length ? ev.label : ""}</div>
-        `;
-        grid.appendChild(div);
-      });
-    }
-
-    function listenRoom(code) {
-      currentCode = code;
-      document.getElementById("roomInfo").textContent = `Room: ${code}`;
-      onValue(ref(db, `rooms/${code}`), (snap) => {
-        if (snap.exists()) render(snap.val());
-      });
-    }
-
-    document.getElementById("createRoomBtn").addEventListener("click", async () => {
-      const code = genRoomCode();
-      await set(ref(db, `rooms/${code}`), {
-        phase: "waiting",
-        deck: [],
-        players: { [myId]: { name: myName, cards: [] } },
-        bots: []
-      });
-      listenRoom(code);
-    });
-
-    document.getElementById("joinRoomBtn").addEventListener("click", async () => {
-      const code = document.getElementById("roomCodeInput").value.trim().toUpperCase();
-      if (!code) return;
-      const snap = await get(ref(db, `rooms/${code}`));
-      if (!snap.exists()) {
-        alert("ဒီ Room Code မတွေ့ပါဘူး");
-        return;
-      }
-      const data = snap.val();
-      const humans = data.players || {};
-      const bots = [...(data.bots || [])];
-      if (!humans[myId] && Object.keys(humans).length + bots.length >= 6) {
-        if (bots.length > 0) bots.pop();
-        else {
-          alert("ဝိုင်းထဲမှာ လူ ၆ ယောက် ပြည့်နေပါပြီ");
-          return;
+        for (let i = deck.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          const tmp = deck[i];
+          deck[i] = deck[j];
+          deck[j] = tmp;
         }
+        return deck;
       }
-      await update(ref(db, `rooms/${code}`), {
-        [`players/${myId}`]: { name: myName, cards: humans[myId]?.cards || [] },
-        bots
-      });
-      listenRoom(code);
-    });
 
-    document.getElementById("addBotBtn").addEventListener("click", async () => {
-      if (!currentCode || !latestRoom) return;
-      const humansCount = Object.keys(latestRoom.players || {}).length;
-      const bots = [...(latestRoom.bots || [])];
-      if (humansCount + bots.length >= 6) return;
-      const num = bots.length + 1;
-      bots.push({ id: `bot_${Date.now()}_${num}`, name: `Bot ${num}`, cards: [] });
-      await update(ref(db, `rooms/${currentCode}`), { bots });
-    });
-
-    document.getElementById("removeBotBtn").addEventListener("click", async () => {
-      if (!currentCode || !latestRoom) return;
-      const bots = [...(latestRoom.bots || [])];
-      if (!bots.length) return;
-      bots.pop();
-      await update(ref(db, `rooms/${currentCode}`), { bots });
-    });
-
-    document.getElementById("dealBtn").addEventListener("click", async () => {
-      if (!currentCode || !latestRoom) return;
-      const deck = createDeck();
-      const players = { ...(latestRoom.players || {}) };
-      const bots = (latestRoom.bots || []).map(b => ({ ...b, cards: [] }));
-
-      for (const pid of Object.keys(players)) {
-        players[pid] = { ...players[pid], cards: [deck.pop(), deck.pop()] };
+      function genRoomCode() {
+        const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+        let out = "";
+        for (let i = 0; i < 6; i++) {
+          out += chars[Math.floor(Math.random() * chars.length)];
+        }
+        return out;
       }
-      for (let i = 0; i < bots.length; i++) {
-        bots[i].cards = [deck.pop(), deck.pop()];
-        const bEval = evaluateHand(bots[i].cards);
-        if (!bEval.isNatural && bEval.score <= 4 && deck.length > 0) {
-          bots[i].cards.push(deck.pop());
+
+      function buildSeats(room) {
+        const humans = Object.entries(room.players || {}).map(([id, p]) => ({
+          id,
+          name: p.name,
+          isBot: false,
+          cards: p.cards || []
+        }));
+        const bots = (room.bots || []).map((b, idx) => ({
+          id: b.id || ("bot_" + (idx + 1)),
+          name: b.name || ("Bot " + (idx + 1)),
+          isBot: true,
+          cards: b.cards || []
+        }));
+        return [...humans, ...bots].slice(0, 6);
+      }
+
+      function render(room) {
+        latestRoom = room;
+        const seats = buildSeats(room);
+        const me = seats.find(s => s.id === myId);
+        const canDrawThird = Boolean(
+          room.phase === "dealt" &&
+          me &&
+          me.cards.length === 2 &&
+          !evaluateHand(me.cards).isNatural
+        );
+        document.getElementById("drawThirdBtn").disabled = !canDrawThird;
+
+        let winnerIds = [];
+        if (room.phase === "finished" && seats.length > 0) {
+          let best = seats[0];
+          let bestEval = evaluateHand(best.cards);
+          winnerIds = [best.id];
+          for (let i = 1; i < seats.length; i++) {
+            const cur = seats[i];
+            const curEval = evaluateHand(cur.cards);
+            const cmp = compareHands(curEval, bestEval);
+            if (cmp > 0) {
+              best = cur;
+              bestEval = curEval;
+              winnerIds = [cur.id];
+            } else if (cmp === 0) {
+              winnerIds.push(cur.id);
+            }
+          }
+          const winnerNames = seats.filter(s => winnerIds.includes(s.id)).map(s => s.name).join(", ");
+          document.getElementById("roundBanner").textContent = "🏆 အနိုင်ရသူ: " + winnerNames;
+        } else {
+          document.getElementById("roundBanner").textContent =
+            room.phase === "dealt"
+              ? "၂ ရွက် ဝေပြီးပါပြီ — ၃ ရွက်မြောက် ဆွဲနိုင်ပါတယ် (၂ ရွက် 8/9 ရပါက တန်းလှန်ပါတယ်)"
+              : "Bot ထည့်ပြီး (သို့မဟုတ် လူစုံလျှင်) 'ကဒ်ဝေမယ် (၂ ရွက်)' ကို နှိပ်ပါ";
+        }
+
+        const grid = document.getElementById("seatsGrid");
+        grid.innerHTML = "";
+        seats.forEach(seat => {
+          const ev = evaluateHand(seat.cards);
+          const div = document.createElement("div");
+          div.className = "seat" + (winnerIds.includes(seat.id) ? " winner" : "");
+
+          const cardsHtml = (seat.cards || [])
+            .map(c => `<div class="playing-card ${c.red ? "red" : ""}">${c.rank}${c.suit}</div>`)
+            .join("");
+
+          div.innerHTML = `
+            <div class="seat-header">
+              <strong>${seat.name}</strong>
+              <span class="badge">${seat.isBot ? "🤖 Bot" : "👤 လူ"}</span>
+            </div>
+            <div class="cards">${cardsHtml || '<span style="opacity:.5;font-size:12px;">ကဒ်မရှိသေးပါ</span>'}</div>
+            <div class="status">${seat.cards && seat.cards.length ? ev.label : ""}</div>
+          `;
+          grid.appendChild(div);
+        });
+      }
+
+      async function saveRoom(code, roomObj) {
+        localRooms[code] = roomObj;
+        render(roomObj);
+        if (fb) {
+          try {
+            await fb.set(fb.ref(fb.db, "rooms/" + code), roomObj);
+          } catch (err) {
+            document.getElementById("roundBanner").textContent = "Firebase Sync Error: " + (err.message || err);
+          }
         }
       }
 
-      await update(ref(db, `rooms/${currentCode}`), {
-        phase: "dealt",
-        deck,
-        players,
-        bots
-      });
-    });
+      async function patchRoom(code, patchObj) {
+        const merged = Object.assign({}, latestRoom || localRooms[code] || {}, patchObj);
+        localRooms[code] = merged;
+        render(merged);
+        if (fb) {
+          try {
+            await fb.update(fb.ref(fb.db, "rooms/" + code), patchObj);
+          } catch (err) {
+            document.getElementById("roundBanner").textContent = "Firebase Update Error: " + (err.message || err);
+          }
+        }
+      }
 
-    document.getElementById("drawThirdBtn").addEventListener("click", async () => {
-      if (!currentCode || !latestRoom) return;
-      const deck = [...(latestRoom.deck || [])];
-      const players = { ...(latestRoom.players || {}) };
-      if (!players[myId] || !deck.length) return;
-      players[myId].cards = [...(players[myId].cards || []), deck.pop()];
+      function listenRoom(code) {
+        currentCode = code;
+        document.getElementById("roomInfo").textContent = "Room: " + code;
+        if (localRooms[code]) render(localRooms[code]);
+        if (fb) {
+          fb.onValue(fb.ref(fb.db, "rooms/" + code), (snap) => {
+            if (snap.exists()) {
+              const val = snap.val();
+              localRooms[code] = val;
+              render(val);
+            }
+          });
+        }
+      }
 
-      await update(ref(db, `rooms/${currentCode}`), {
-        phase: "finished",
-        deck,
-        players
-      });
-    });
+      window.__skm = {
+        createRoom: async function () {
+          const code = genRoomCode();
+          const roomObj = {
+            phase: "waiting",
+            deck: [],
+            players: { [myId]: { name: myName, cards: [] } },
+            bots: []
+          };
+          currentCode = code;
+          document.getElementById("roomInfo").textContent = "Room: " + code;
+          await saveRoom(code, roomObj);
+          listenRoom(code);
+        },
+
+        joinRoom: async function () {
+          const code = document.getElementById("roomCodeInput").value.trim().toUpperCase();
+          if (!code) {
+            alert("Room Code ရိုက်ထည့်ပါ ကိုကြီး");
+            return;
+          }
+          let data = localRooms[code] || null;
+          if (!data && fb) {
+            const snap = await fb.get(fb.ref(fb.db, "rooms/" + code));
+            if (snap.exists()) data = snap.val();
+          }
+          if (!data) {
+            alert("ဒီ Room Code မတွေ့ပါဘူး ကိုကြီး");
+            return;
+          }
+          const humans = Object.assign({}, data.players || {});
+          const bots = [...(data.bots || [])];
+          if (!humans[myId] && Object.keys(humans).length + bots.length >= 6) {
+            if (bots.length > 0) bots.pop();
+            else {
+              alert("ဝိုင်းထဲမှာ လူ ၆ ယောက် ပြည့်နေပါပြီ");
+              return;
+            }
+          }
+          humans[myId] = { name: myName, cards: (humans[myId] && humans[myId].cards) || [] };
+          currentCode = code;
+          document.getElementById("roomInfo").textContent = "Room: " + code;
+          await patchRoom(code, { players: humans, bots });
+          listenRoom(code);
+        },
+
+        addBot: async function () {
+          if (!currentCode) {
+            alert("အရင်ဆုံး 'ဝိုင်းအသစ်ဖွင့်မယ်' ကို နှိပ်ပါ ကိုကြီး");
+            return;
+          }
+          const room = latestRoom || localRooms[currentCode];
+          if (!room) return;
+          const humansCount = Object.keys(room.players || {}).length;
+          const bots = [...(room.bots || [])];
+          if (humansCount + bots.length >= 6) return;
+          const num = bots.length + 1;
+          bots.push({ id: "bot_" + Date.now() + "_" + num, name: "Bot " + num, cards: [] });
+          await patchRoom(currentCode, { bots });
+        },
+
+        removeBot: async function () {
+          if (!currentCode) return;
+          const room = latestRoom || localRooms[currentCode];
+          if (!room) return;
+          const bots = [...(room.bots || [])];
+          if (!bots.length) return;
+          bots.pop();
+          await patchRoom(currentCode, { bots });
+        },
+
+        deal: async function () {
+          if (!currentCode) {
+            alert("အရင်ဆုံး 'ဝိုင်းအသစ်ဖွင့်မယ်' ကို နှိပ်ပါ ကိုကြီး");
+            return;
+          }
+          const room = latestRoom || localRooms[currentCode];
+          if (!room) return;
+          const deck = createDeck();
+          const players = Object.assign({}, room.players || {});
+          const bots = (room.bots || []).map(b => Object.assign({}, b, { cards: [] }));
+
+          for (const pid of Object.keys(players)) {
+            players[pid] = Object.assign({}, players[pid], { cards: [deck.pop(), deck.pop()] });
+          }
+          for (let i = 0; i < bots.length; i++) {
+            bots[i].cards = [deck.pop(), deck.pop()];
+            const bEval = evaluateHand(bots[i].cards);
+            if (!bEval.isNatural && bEval.score <= 4 && deck.length > 0) {
+              bots[i].cards.push(deck.pop());
+            }
+          }
+
+          await patchRoom(currentCode, {
+            phase: "dealt",
+            deck,
+            players,
+            bots
+          });
+        },
+
+        drawThird: async function () {
+          if (!currentCode) return;
+          const room = latestRoom || localRooms[currentCode];
+          if (!room) return;
+          const deck = [...(room.deck || [])];
+          const players = Object.assign({}, room.players || {});
+          if (!players[myId] || !deck.length) return;
+          players[myId] = Object.assign({}, players[myId], {
+            cards: [...(players[myId].cards || []), deck.pop()]
+          });
+
+          await patchRoom(currentCode, {
+            phase: "finished",
+            deck,
+            players
+          });
+        }
+      };
+
+      window.__skmAttachFirebase = function (firebaseObj) {
+        fb = firebaseObj;
+        document.getElementById("dbStatus").textContent = "DB: ချိတ်ဆက်ပြီး";
+        if (currentCode) listenRoom(currentCode);
+      };
+    })();
+  </script>
+
+  <script type="module">
+    try {
+      const { initializeApp } = await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js");
+      const { getDatabase, ref, set, get, update, onValue } = await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js");
+
+      const firebaseConfig = {
+        apiKey: "AIzaSyDAjnilVZmmum359JKS3M4PdbnOos5HE0k",
+        authDomain: "shankoemee-live.firebaseapp.com",
+        databaseURL: "https://shankoemee-live-default-rtdb.asia-southeast1.firebasedatabase.app",
+        projectId: "shankoemee-live",
+        storageBucket: "shankoemee-live.firebasestorage.app",
+        messagingSenderId: "116563201461",
+        appId: "1:116563201461:web:0fb910a11cd843a2ff9dfc",
+        measurementId: "G-96H7B3M0B9"
+      };
+
+      const app = initializeApp(firebaseConfig);
+      const db = getDatabase(app);
+      window.__skmAttachFirebase({ db, ref, set, get, update, onValue });
+    } catch (e) {
+      const el = document.getElementById("dbStatus");
+      if (el) el.textContent = "DB: Local Mode";
+    }
   </script>
 </body>
 </html>
