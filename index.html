@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>ရှမ်းကိုးမီး ဝိုင်း (Shan Koe Mee)</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <style>
     * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
     body {
@@ -36,16 +37,6 @@
     button.secondary { background: #37474f; }
     button.accent { background: #f9a825; color: #111; }
     button.reveal-btn { background: #0277bd; color: #fff; padding: 6px 10px; font-size: 12px; }
-    input {
-      padding: 9px 12px;
-      border-radius: 10px;
-      border: 1px solid rgba(255,255,255,0.25);
-      background: rgba(255,255,255,0.1);
-      color: #fff;
-      width: 150px;
-      text-transform: uppercase;
-      font-weight: 700;
-    }
     .seats {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
@@ -60,7 +51,7 @@
     }
     .seat.winner { border-color: #ffd54f; box-shadow: 0 0 14px rgba(255, 213, 79, 0.55); }
     .seat-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
-    .badge { font-size: 12px; padding: 2px 8px; border-radius: 999px; background: rgba(255,255,255,0.15); }
+    .badge { font-size: 12px; padding: 3px 9px; border-radius: 999px; background: rgba(255,255,255,0.15); }
     .cards { display: flex; gap: 6px; margin: 8px 0; min-height: 56px; align-items: center; }
     .playing-card {
       background: #fff;
@@ -79,51 +70,58 @@
       border: 1px solid rgba(255,255,255,0.35);
     }
     .status { font-size: 13px; color: #ffe082; min-height: 20px; word-break: break-word; }
+    .locked-box { text-align: center; padding: 24px 12px; }
   </style>
 </head>
 <body>
   <div class="app">
-    <div class="card-box">
-      <h2 style="margin:0 0 8px 0;">🃏 ရှမ်းကိုးမီး ဖဲဝိုင်း (လူ ၆ ယောက်အထိ)</h2>
-      <div class="row">
-        <button id="createRoomBtn" class="accent" onclick="window.__skm.createRoom()">ဝိုင်းအသစ်ဖွင့်မယ်</button>
-        <input id="roomCodeInput" placeholder="ROOM CODE" maxlength="6" />
-        <button id="joinRoomBtn" onclick="window.__skm.joinRoom()">ဝိုင်းထဲဝင်မယ်</button>
-      </div>
-      <div class="row" style="margin-top:8px;">
-        <span id="roomInfo" class="badge">Room: မရွေးရသေးပါ</span>
-        <span id="playerInfo" class="badge">ကစားသူ: Player</span>
-        <span id="dbStatus" class="badge">DB: စစ်ဆေးနေဆဲ...</span>
-      </div>
+    <div id="lockedScreen" class="card-box locked-box" style="display:none;">
+      <h2 style="margin:0 0 8px 0;">🔒 Telegram Bot မှ Join နှိပ်ပြီး ဝင်ပါ</h2>
+      <p style="opacity:.85;margin:0;">Bot မှာ <code>/start</code> နှိပ်ပြီး <b>Join</b> ခလုတ်ကို နှိပ်မှသာ ဝိုင်းထဲ ဝင်ဆော့လို့ ရပါမယ် ကိုကြီး။</p>
     </div>
 
-    <div class="card-box">
-      <div class="row">
-        <button id="addBotBtn" onclick="window.__skm.addBot()">+ Bot ထည့်</button>
-        <button id="removeBotBtn" class="secondary" onclick="window.__skm.removeBot()">- Bot ဖြုတ်</button>
-        <button id="dealBtn" class="accent" onclick="window.__skm.deal()">ကဒ်ဝေမယ် (၂ ရွက်)</button>
-        <button id="drawThirdBtn" disabled onclick="window.__skm.drawThird()">၃ ရွက်မြောက် ဆွဲမယ်</button>
-        <button id="showdownBtn" class="secondary" onclick="window.__skm.showdown()">ရလဒ်ကြည့် / အနိုင်ခွဲမယ်</button>
+    <div id="gameScreen" style="display:none;">
+      <div class="card-box">
+        <h2 style="margin:0 0 8px 0;">🃏 ရှမ်းကိုးမီး ဖဲဝိုင်း (လူ ၆ ယောက်အထိ)</h2>
+        <div class="row">
+          <button id="joinBtn" class="accent" onclick="window.__skm.joinTable()">✅ Join (ဝိုင်းထဲဝင်မယ်)</button>
+          <button id="leaveBtn" class="secondary" onclick="window.__skm.leaveTable()">ထွက်မယ်</button>
+          <span id="playerInfo" class="badge">ကစားသူ: -</span>
+        </div>
       </div>
-      <div id="roundBanner" class="status" style="margin-top:8px;">'ဝိုင်းအသစ်ဖွင့်မယ်' ကို နှိပ်ပြီး စတင်ပါ။</div>
-      <div id="seatsGrid" class="seats"></div>
+
+      <div class="card-box">
+        <div class="row">
+          <button id="addBotBtn" onclick="window.__skm.addBot()">+ Bot ထည့်</button>
+          <button id="removeBotBtn" class="secondary" onclick="window.__skm.removeBot()">- Bot ဖြုတ်</button>
+          <button id="dealBtn" class="accent" onclick="window.__skm.deal()">ကဒ်ဝေမယ် (၂ ရွက်)</button>
+          <button id="drawThirdBtn" disabled onclick="window.__skm.drawThird()">၃ ရွက်မြောက် ဆွဲမယ်</button>
+          <button id="showdownBtn" class="secondary" onclick="window.__skm.showdown()">ရလဒ်ကြည့် / အနိုင်ခွဲမယ်</button>
+        </div>
+        <div id="roundBanner" class="status" style="margin-top:8px;">'Join (ဝိုင်းထဲဝင်မယ်)' ကို နှိပ်ပြီး ဝင်ပါ ကိုကြီး။</div>
+        <div id="seatsGrid" class="seats"></div>
+      </div>
     </div>
   </div>
 
   <script>
     (function () {
-      const tgUser = window.Telegram && window.Telegram.WebApp && window.Telegram.WebApp.initDataUnsafe
-        ? window.Telegram.WebApp.initDataUnsafe.user
-        : null;
-      if (window.Telegram && window.Telegram.WebApp && window.Telegram.WebApp.expand) {
-        window.Telegram.WebApp.expand();
+      const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
+      if (tg && tg.expand) tg.expand();
+
+      const tgUser = tg && tg.initDataUnsafe ? tg.initDataUnsafe.user : null;
+      const params = new URLSearchParams(window.location.search);
+      const hasJoinParam = params.get("join") === "1" || (tg && tg.initDataUnsafe && tg.initDataUnsafe.start_param === "join");
+
+      if (!tgUser || !tgUser.id || !hasJoinParam) {
+        document.getElementById("lockedScreen").style.display = "block";
+        return;
       }
 
-      const storedSession = sessionStorage.getItem("skm_session_id") || ("s_" + Math.random().toString(36).slice(2, 8));
-      sessionStorage.setItem("skm_session_id", storedSession);
+      document.getElementById("gameScreen").style.display = "block";
 
-      const myId = tgUser && tgUser.id ? ("u_" + tgUser.id + "_" + storedSession) : ("p_" + storedSession);
-      const myName = (tgUser && tgUser.first_name) ? tgUser.first_name : ("Player_" + storedSession.slice(-3));
+      const myId = "tg_" + tgUser.id;
+      const myName = [tgUser.first_name, tgUser.last_name].filter(Boolean).join(" ") || ("User_" + tgUser.id);
       document.getElementById("playerInfo").textContent = "ကစားသူ: " + myName;
 
       // ♠️ > ♥️ > ♦️ > ♣️
@@ -135,11 +133,29 @@
       ];
       const RANKS = ["A", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K"];
 
-      let currentCode = null;
-      let latestRoom = null;
-      let fb = null;
-      let unsubscribeRoom = null;
-      const localRooms = {};
+      const STORAGE_KEY = "skm_joined_table_v1";
+
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (raw) return JSON.parse(raw);
+        } catch (e) {}
+        return {
+          phase: "waiting",
+          deck: [],
+          joinedPlayers: {},
+          bots: []
+        };
+      }
+
+      let state = loadState();
+
+      function saveState() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } catch (e) {}
+        render();
+      }
 
       function cardPoint(rank) {
         if (rank === "A") return 1;
@@ -184,24 +200,15 @@
         return deck;
       }
 
-      function genRoomCode() {
-        const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-        let out = "";
-        for (let i = 0; i < 6; i++) {
-          out += chars[Math.floor(Math.random() * chars.length)];
-        }
-        return out;
-      }
-
-      function buildSeats(room) {
-        const humans = Object.entries(room.players || {}).map(([id, p]) => ({
+      function buildSeats() {
+        const humans = Object.entries(state.joinedPlayers || {}).map(([id, p]) => ({
           id,
           name: p.name,
           isBot: false,
           cards: p.cards || [],
           revealed: Boolean(p.revealed)
         }));
-        const bots = (room.bots || []).map((b, idx) => ({
+        const bots = (state.bots || []).map((b, idx) => ({
           id: b.id || ("bot_" + (idx + 1)),
           name: b.name || ("Bot " + (idx + 1)),
           isBot: true,
@@ -211,32 +218,31 @@
         return [...humans, ...bots].slice(0, 6);
       }
 
-      function canSeeCards(seat, room) {
+      function canSeeCards(seat) {
         if (!seat.cards || !seat.cards.length) return false;
-        if (room.phase === "finished") return true;
+        if (state.phase === "finished") return true;
         const ev = evaluateHand(seat.cards);
         if (ev.isNatural) return true;
         if (!seat.isBot && seat.id === myId && seat.revealed) return true;
         return false;
       }
 
-      function render(room) {
-        latestRoom = room;
-        const seats = buildSeats(room);
+      function render() {
+        const seats = buildSeats();
         const me = seats.find(s => s.id === myId);
         const myEval = me ? evaluateHand(me.cards) : null;
 
-        const canDrawThird = Boolean(
-          room.phase === "dealt" &&
+        document.getElementById("joinBtn").disabled = Boolean(state.joinedPlayers && state.joinedPlayers[myId]);
+        document.getElementById("drawThirdBtn").disabled = !Boolean(
+          state.phase === "dealt" &&
           me &&
           me.cards.length === 2 &&
           myEval &&
           !myEval.isNatural
         );
-        document.getElementById("drawThirdBtn").disabled = !canDrawThird;
 
         let winnerIds = [];
-        if (room.phase === "finished" && seats.length > 0) {
+        if (state.phase === "finished" && seats.length > 0) {
           let best = seats[0];
           let bestEval = evaluateHand(best.cards);
           winnerIds = [best.id];
@@ -254,19 +260,19 @@
           }
           const winnerNames = seats.filter(s => winnerIds.includes(s.id)).map(s => s.name).join(", ");
           document.getElementById("roundBanner").textContent = "🏆 အနိုင်ရသူ: " + winnerNames + " (♠️ > ♥️ > ♦️ > ♣️)";
+        } else if (!seats.length) {
+          document.getElementById("roundBanner").textContent = "'Join (ဝိုင်းထဲဝင်မယ်)' ကို နှိပ်ပြီး ဝိုင်းထဲ ဝင်ပါ ကိုကြီး။";
+        } else if (state.phase === "dealt") {
+          document.getElementById("roundBanner").textContent = "ကဒ်မှောက်ထားသည် — ကိုယ့်ကဒ်ကို 'ငါ့ကဒ်လှန်မယ်' နှိပ်ကြည့်ပါ (8/9 တန်းလှန် Auto လှန်သည်)";
         } else {
-          const namesList = seats.map(s => s.name).join(", ");
-          document.getElementById("roundBanner").textContent =
-            room.phase === "dealt"
-              ? "ကဒ်မှောက်ထားသည် — ကိုယ့်ကဒ်ကို 'ငါ့ကဒ်လှန်မယ်' နှိပ်ကြည့်ပါ (8/9 တန်းလှန် Auto လှန်သည်)"
-              : ("ဝိုင်းထဲရှိသူများ (" + seats.length + "/6): " + namesList + " — 'ကဒ်ဝေမယ် (၂ ရွက်)' နှိပ်ပါ");
+          document.getElementById("roundBanner").textContent = "ဝင်ထားသူ (" + seats.length + "/6) — Bot ထည့်ပြီး 'ကဒ်ဝေမယ် (၂ ရွက်)' နှိပ်ပါ";
         }
 
         const grid = document.getElementById("seatsGrid");
         grid.innerHTML = "";
         seats.forEach(seat => {
           const ev = evaluateHand(seat.cards);
-          const visible = canSeeCards(seat, room);
+          const visible = canSeeCards(seat);
           const div = document.createElement("div");
           div.className = "seat" + (winnerIds.includes(seat.id) ? " winner" : "");
 
@@ -289,7 +295,7 @@
             seat.cards &&
             seat.cards.length > 0 &&
             !visible &&
-            room.phase !== "finished"
+            state.phase !== "finished"
           );
 
           const statusText = !seat.cards || !seat.cards.length
@@ -299,7 +305,7 @@
           div.innerHTML = `
             <div class="seat-header">
               <strong>${seat.name}</strong>
-              <span class="badge">${seat.isBot ? "🤖 Bot" : "👤 လူ"}</span>
+              <span class="badge">${seat.isBot ? "🤖 Bot" : "👤 Join ဝင်သူ"}</span>
             </div>
             <div class="cards">${cardsHtml}</div>
             <div class="row" style="justify-content:space-between;">
@@ -311,140 +317,59 @@
         });
       }
 
-      async function saveRoom(code, roomObj) {
-        localRooms[code] = roomObj;
-        render(roomObj);
-        if (fb) {
-          try {
-            await fb.set(fb.ref(fb.db, "rooms/" + code), roomObj);
-          } catch (err) {
-            document.getElementById("roundBanner").textContent = "Firebase Sync Error: " + (err.message || err);
-          }
-        }
-      }
-
-      async function patchRoom(code, patchObj) {
-        const merged = Object.assign({}, latestRoom || localRooms[code] || {}, patchObj);
-        localRooms[code] = merged;
-        render(merged);
-        if (fb) {
-          try {
-            await fb.update(fb.ref(fb.db, "rooms/" + code), patchObj);
-          } catch (err) {
-            document.getElementById("roundBanner").textContent = "Firebase Update Error: " + (err.message || err);
-          }
-        }
-      }
-
-      function listenRoom(code) {
-        currentCode = code;
-        document.getElementById("roomInfo").textContent = "Room: " + code;
-        if (typeof unsubscribeRoom === "function") {
-          unsubscribeRoom();
-          unsubscribeRoom = null;
-        }
-        if (localRooms[code]) render(localRooms[code]);
-        if (fb) {
-          unsubscribeRoom = fb.onValue(fb.ref(fb.db, "rooms/" + code), (snap) => {
-            if (snap.exists()) {
-              const val = snap.val();
-              localRooms[code] = val;
-              render(val);
-            }
-          });
-        }
-      }
-
       window.__skm = {
-        createRoom: async function () {
-          const code = genRoomCode();
-          const roomObj = {
-            phase: "waiting",
-            deck: [],
-            players: { [myId]: { name: myName, cards: [], revealed: false } },
-            bots: []
-          };
-          currentCode = code;
-          document.getElementById("roomInfo").textContent = "Room: " + code;
-          await saveRoom(code, roomObj);
-          listenRoom(code);
-        },
-
-        joinRoom: async function () {
-          const code = document.getElementById("roomCodeInput").value.trim().toUpperCase();
-          if (!code) {
-            alert("Room Code ရိုက်ထည့်ပါ ကိုကြီး");
-            return;
-          }
-          let data = null;
-          if (fb) {
-            try {
-              const snap = await fb.get(fb.ref(fb.db, "rooms/" + code));
-              if (snap.exists()) data = snap.val();
-            } catch (e) {
-              document.getElementById("roundBanner").textContent = "Read Error: " + (e.message || e);
-            }
-          }
-          if (!data && localRooms[code]) data = localRooms[code];
-          if (!data) {
-            alert("ဒီ Room Code မတွေ့ပါဘူး ကိုကြီး (DB: ချိတ်ဆက်ပြီး ဖြစ်မဖြစ်လည်း စစ်ပါ)");
-            return;
-          }
-          const humans = Object.assign({}, data.players || {});
-          const bots = [...(data.bots || [])];
-          if (!humans[myId] && Object.keys(humans).length + bots.length >= 6) {
+        joinTable: function () {
+          state.joinedPlayers = state.joinedPlayers || {};
+          const bots = [...(state.bots || [])];
+          if (!state.joinedPlayers[myId] && Object.keys(state.joinedPlayers).length + bots.length >= 6) {
             if (bots.length > 0) bots.pop();
             else {
               alert("ဝိုင်းထဲမှာ လူ ၆ ယောက် ပြည့်နေပါပြီ");
               return;
             }
           }
-          humans[myId] = {
+          state.bots = bots;
+          state.joinedPlayers[myId] = {
             name: myName,
-            cards: (humans[myId] && humans[myId].cards) || [],
-            revealed: Boolean(humans[myId] && humans[myId].revealed)
+            cards: (state.joinedPlayers[myId] && state.joinedPlayers[myId].cards) || [],
+            revealed: false
           };
-          currentCode = code;
-          document.getElementById("roomInfo").textContent = "Room: " + code;
-          await patchRoom(code, { players: humans, bots });
-          listenRoom(code);
+          saveState();
         },
 
-        addBot: async function () {
-          if (!currentCode) {
-            alert("အရင်ဆုံး 'ဝိုင်းအသစ်ဖွင့်မယ်' ကို နှိပ်ပါ ကိုကြီး");
-            return;
+        leaveTable: function () {
+          if (state.joinedPlayers && state.joinedPlayers[myId]) {
+            delete state.joinedPlayers[myId];
+            saveState();
           }
-          const room = latestRoom || localRooms[currentCode];
-          if (!room) return;
-          const humansCount = Object.keys(room.players || {}).length;
-          const bots = [...(room.bots || [])];
+        },
+
+        addBot: function () {
+          const humansCount = Object.keys(state.joinedPlayers || {}).length;
+          const bots = [...(state.bots || [])];
           if (humansCount + bots.length >= 6) return;
           const num = bots.length + 1;
           bots.push({ id: "bot_" + Date.now() + "_" + num, name: "Bot " + num, cards: [], revealed: false });
-          await patchRoom(currentCode, { bots });
+          state.bots = bots;
+          saveState();
         },
 
-        removeBot: async function () {
-          if (!currentCode) return;
-          const room = latestRoom || localRooms[currentCode];
-          if (!room) return;
-          const bots = [...(room.bots || [])];
+        removeBot: function () {
+          const bots = [...(state.bots || [])];
           if (!bots.length) return;
           bots.pop();
-          await patchRoom(currentCode, { bots });
+          state.bots = bots;
+          saveState();
         },
 
-        deal: async function () {
-          if (!currentCode) {
-            alert("အရင်ဆုံး 'ဝိုင်းအသစ်ဖွင့်မယ်' ကို နှိပ်ပါ ကိုကြီး");
+        deal: function () {
+          if (!state.joinedPlayers || !state.joinedPlayers[myId]) {
+            alert("အရင်ဆုံး 'Join (ဝိုင်းထဲဝင်မယ်)' ကို နှိပ်ပါ ကိုကြီး");
             return;
           }
-          const room = latestRoom || localRooms[currentCode];
-          if (!room) return;
           const deck = createDeck();
-          const players = Object.assign({}, room.players || {});
-          const bots = (room.bots || []).map(b => Object.assign({}, b, { cards: [], revealed: false }));
+          const players = Object.assign({}, state.joinedPlayers || {});
+          const bots = (state.bots || []).map(b => Object.assign({}, b, { cards: [], revealed: false }));
 
           for (const pid of Object.keys(players)) {
             const c2 = [deck.pop(), deck.pop()];
@@ -466,75 +391,35 @@
             bots[i].revealed = bEval.isNatural;
           }
 
-          await patchRoom(currentCode, {
-            phase: "dealt",
-            deck,
-            players,
-            bots
-          });
+          state.phase = "dealt";
+          state.deck = deck;
+          state.joinedPlayers = players;
+          state.bots = bots;
+          saveState();
         },
 
-        revealMine: async function () {
-          if (!currentCode) return;
-          const room = latestRoom || localRooms[currentCode];
-          if (!room || !room.players || !room.players[myId]) return;
-          const players = Object.assign({}, room.players);
-          players[myId] = Object.assign({}, players[myId], { revealed: true });
-          await patchRoom(currentCode, { players });
+        revealMine: function () {
+          if (!state.joinedPlayers || !state.joinedPlayers[myId]) return;
+          state.joinedPlayers[myId].revealed = true;
+          saveState();
         },
 
-        drawThird: async function () {
-          if (!currentCode) return;
-          const room = latestRoom || localRooms[currentCode];
-          if (!room) return;
-          const deck = [...(room.deck || [])];
-          const players = Object.assign({}, room.players || {});
-          if (!players[myId] || !deck.length) return;
-          const nextCards = [...(players[myId].cards || []), deck.pop()];
-          players[myId] = Object.assign({}, players[myId], {
-            cards: nextCards,
-            revealed: true
-          });
-
-          await patchRoom(currentCode, {
-            phase: "dealt",
-            deck,
-            players
-          });
+        drawThird: function () {
+          if (!state.joinedPlayers || !state.joinedPlayers[myId] || !state.deck || !state.deck.length) return;
+          state.joinedPlayers[myId].cards = [...(state.joinedPlayers[myId].cards || []), state.deck.pop()];
+          state.joinedPlayers[myId].revealed = true;
+          saveState();
         },
 
-        showdown: async function () {
-          if (!currentCode) return;
-          const room = latestRoom || localRooms[currentCode];
-          if (!room) return;
-          await patchRoom(currentCode, { phase: "finished" });
+        showdown: function () {
+          state.phase = "finished";
+          saveState();
         }
       };
 
-      window.__skmAttachFirebase = function (firebaseObj) {
-        fb = firebaseObj;
-        document.getElementById("dbStatus").textContent = "DB: ချိတ်ဆက်ပြီး";
-        if (currentCode) listenRoom(currentCode);
-      };
+      render();
     })();
   </script>
-
-  <script type="module">
-    try {
-      const { initializeApp } = await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js");
-      const { getDatabase, ref, set, get, update, onValue } = await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js");
-
-      const firebaseConfig = {
-        apiKey: "AIzaSyDAjnilVZmmum359JKS3M4PdbnOos5HE0k",
-        authDomain: "shankoemee-live.firebaseapp.com",
-        databaseURL: "https://shankoemee-live-default-rtdb.asia-southeast1.firebasedatabase.app",
-        projectId: "shankoemee-live",
-        storageBucket: "shankoemee-live.firebasestorage.app",
-        messagingSenderId: "116563201461",
-        appId: "1:116563201461:web:0fb910a11cd843a2ff9dfc",
-        measurementId: "G-96H7B3M0B9"
-      };
-
-      const app = initializeApp(firebaseConfig);
-      const db = getDatabase(app);
-    
+</body>
+  </html>
+  
