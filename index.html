@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
   <title>ရှမ်းကိုးမီး ဝိုင်း (Shan Koe Mee)</title>
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <style>
@@ -115,7 +116,6 @@
 
       document.getElementById("playerInfo").textContent = "ကစားသူ: " + myName;
 
-      // ♠️ > ♥️ > ♦️ > ♣️
       const SUITS = [
         { key: "C", symbol: "♣️", rank: 1, red: false },
         { key: "D", symbol: "♦️", rank: 2, red: true },
@@ -123,7 +123,6 @@
         { key: "S", symbol: "♠️", rank: 4, red: false }
       ];
       const RANKS = ["A", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K"];
-
       const STORAGE_KEY = "skm_joined_table_v1";
 
       function loadState() {
@@ -131,12 +130,7 @@
           const raw = localStorage.getItem(STORAGE_KEY);
           if (raw) return JSON.parse(raw);
         } catch (e) {}
-        return {
-          phase: "waiting",
-          deck: [],
-          joinedPlayers: {},
-          bots: []
-        };
+        return { phase: "waiting", deck: [], joinedPlayers: {}, bots: [] };
       }
 
       let state = loadState();
