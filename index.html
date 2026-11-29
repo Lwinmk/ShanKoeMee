@@ -70,17 +70,11 @@
       border: 1px solid rgba(255,255,255,0.35);
     }
     .status { font-size: 13px; color: #ffe082; min-height: 20px; word-break: break-word; }
-    .locked-box { text-align: center; padding: 24px 12px; }
   </style>
 </head>
 <body>
   <div class="app">
-    <div id="lockedScreen" class="card-box locked-box" style="display:none;">
-      <h2 style="margin:0 0 8px 0;">🔒 Telegram Bot မှ Join နှိပ်ပြီး ဝင်ပါ</h2>
-      <p style="opacity:.85;margin:0;">Bot မှာ <code>/start</code> နှိပ်ပြီး <b>Join</b> ခလုတ်ကို နှိပ်မှသာ ဝိုင်းထဲ ဝင်ဆော့လို့ ရပါမယ် ကိုကြီး။</p>
-    </div>
-
-    <div id="gameScreen" style="display:none;">
+    <div id="gameScreen">
       <div class="card-box">
         <h2 style="margin:0 0 8px 0;">🃏 ရှမ်းကိုးမီး ဖဲဝိုင်း (လူ ၆ ယောက်အထိ)</h2>
         <div class="row">
@@ -110,18 +104,15 @@
       if (tg && tg.expand) tg.expand();
 
       const tgUser = tg && tg.initDataUnsafe ? tg.initDataUnsafe.user : null;
-      const params = new URLSearchParams(window.location.search);
-      const hasJoinParam = params.get("join") === "1" || (tg && tg.initDataUnsafe && tg.initDataUnsafe.start_param === "join");
+      const myId = tgUser && tgUser.id ? "tg_" + tgUser.id : "guest_" + (localStorage.getItem("skm_guest_id") || (function () {
+        const gid = Math.floor(100000 + Math.random() * 900000);
+        localStorage.setItem("skm_guest_id", String(gid));
+        return gid;
+      })());
+      const myName = tgUser && tgUser.id
+        ? ([tgUser.first_name, tgUser.last_name].filter(Boolean).join(" ") || ("User_" + tgUser.id))
+        : ("Player_" + myId.replace("guest_", ""));
 
-      if (!tgUser || !tgUser.id || !hasJoinParam) {
-        document.getElementById("lockedScreen").style.display = "block";
-        return;
-      }
-
-      document.getElementById("gameScreen").style.display = "block";
-
-      const myId = "tg_" + tgUser.id;
-      const myName = [tgUser.first_name, tgUser.last_name].filter(Boolean).join(" ") || ("User_" + tgUser.id);
       document.getElementById("playerInfo").textContent = "ကစားသူ: " + myName;
 
       // ♠️ > ♥️ > ♦️ > ♣️
@@ -261,7 +252,7 @@
           const winnerNames = seats.filter(s => winnerIds.includes(s.id)).map(s => s.name).join(", ");
           document.getElementById("roundBanner").textContent = "🏆 အနိုင်ရသူ: " + winnerNames + " (♠️ > ♥️ > ♦️ > ♣️)";
         } else if (!seats.length) {
-          document.getElementById("roundBanner").textContent = "'Join (ဝိုင်းထဲဝင်မယ်)' ကို နှိပ်ပြီး ဝိုင်းထဲ ဝင်ပါ ကိုကြီး။";
+          document.getElementById("roundBanner").textContent = "'Join (ဝိုင်းထဲဝင်မယ်)' ကို နှိပ်ပြီး ဝင်ပါ ကိုကြီး။";
         } else if (state.phase === "dealt") {
           document.getElementById("roundBanner").textContent = "ကဒ်မှောက်ထားသည် — ကိုယ့်ကဒ်ကို 'ငါ့ကဒ်လှန်မယ်' နှိပ်ကြည့်ပါ (8/9 တန်းလှန် Auto လှန်သည်)";
         } else {
@@ -421,5 +412,4 @@
     })();
   </script>
 </body>
-  </html>
-  
+</html>
