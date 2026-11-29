@@ -13,7 +13,7 @@
       min-height: 100vh;
       padding: 12px;
     }
-    .app { max-width: 720px; margin: 0 auto; }
+    .app { max-width: 740px; margin: 0 auto; }
     .card-box {
       background: rgba(0, 0, 0, 0.35);
       border: 1px solid rgba(255, 255, 255, 0.14);
@@ -35,6 +35,7 @@
     button:disabled { opacity: 0.45; cursor: not-allowed; }
     button.secondary { background: #37474f; }
     button.accent { background: #f9a825; color: #111; }
+    button.reveal-btn { background: #0277bd; color: #fff; padding: 6px 10px; font-size: 12px; }
     input {
       padding: 9px 12px;
       border-radius: 10px;
@@ -47,7 +48,7 @@
     }
     .seats {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
       gap: 10px;
       margin-top: 10px;
     }
@@ -57,21 +58,26 @@
       border-radius: 12px;
       padding: 10px;
     }
-    .seat.winner { border-color: #ffd54f; box-shadow: 0 0 12px rgba(255, 213, 79, 0.45); }
+    .seat.winner { border-color: #ffd54f; box-shadow: 0 0 14px rgba(255, 213, 79, 0.55); }
     .seat-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
     .badge { font-size: 12px; padding: 2px 8px; border-radius: 999px; background: rgba(255,255,255,0.15); }
-    .cards { display: flex; gap: 6px; margin: 8px 0; min-height: 54px; align-items: center; }
+    .cards { display: flex; gap: 6px; margin: 8px 0; min-height: 56px; align-items: center; }
     .playing-card {
       background: #fff;
       color: #111;
       border-radius: 8px;
       padding: 6px 8px;
-      min-width: 40px;
+      min-width: 42px;
       text-align: center;
       font-weight: 800;
       box-shadow: 0 2px 6px rgba(0,0,0,0.3);
     }
     .playing-card.red { color: #c62828; }
+    .playing-card.facedown {
+      background: linear-gradient(135deg, #1565c0, #0d47a1);
+      color: #bbdefb;
+      border: 1px solid rgba(255,255,255,0.35);
+    }
     .status { font-size: 13px; color: #ffe082; min-height: 20px; word-break: break-word; }
   </style>
 </head>
@@ -97,6 +103,7 @@
         <button id="removeBotBtn" class="secondary" onclick="window.__skm.removeBot()">- Bot ဖြုတ်</button>
         <button id="dealBtn" class="accent" onclick="window.__skm.deal()">ကဒ်ဝေမယ် (၂ ရွက်)</button>
         <button id="drawThirdBtn" disabled onclick="window.__skm.drawThird()">၃ ရွက်မြောက် ဆွဲမယ်</button>
+        <button id="showdownBtn" class="secondary" onclick="window.__skm.showdown()">ရလဒ်ကြည့် / အနိုင်ခွဲမယ်</button>
       </div>
       <div id="roundBanner" class="status" style="margin-top:8px;">'ဝိုင်းအသစ်ဖွင့်မယ်' ကို နှိပ်ပြီး စတင်ပါ။</div>
       <div id="seatsGrid" class="seats"></div>
@@ -116,11 +123,12 @@
       const myName = (tgUser && tgUser.first_name) ? tgUser.first_name : ("Player_" + myId.slice(-3));
       document.getElementById("playerInfo").textContent = "ကစားသူ: " + myName;
 
+      // ♠️ > ♥️ > ♦️ > ♣️
       const SUITS = [
-        { key: "C", symbol: "♣", rank: 1, red: false },
-        { key: "D", symbol: "♦", rank: 2, red: true },
-        { key: "H", symbol: "♥", rank: 3, red: true },
-        { key: "S", symbol: "♠", rank: 4, red: false }
+        { key: "C", symbol: "♣️", rank: 1, red: false },
+        { key: "D", symbol: "♦️", rank: 2, red: true },
+        { key: "H", symbol: "♥️", rank: 3, red: true },
+        { key: "S", symbol: "♠️", rank: 4, red: false }
       ];
       const RANKS = ["A", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K"];
 
@@ -146,14 +154,14 @@
           score,
           isNatural,
           maxSuit,
-          label: isNatural ? "တန်းလှန် (" + score + " မှတ်)" : score + " မှတ်"
+          label: isNatural ? "✨ တန်းလှန် (" + score + " မှတ်)" : score + " မှတ်"
         };
       }
 
       function compareHands(a, b) {
         if (a.isNatural !== b.isNatural) return a.isNatural ? 1 : -1;
         if (a.score !== b.score) return a.score - b.score;
-        return a.maxSuit - b.maxSuit;
+        return a.maxSuit - b.maxSuit; // ♠️ > ♥️ > ♦️ > ♣️
       }
 
       function createDeck() {
@@ -186,26 +194,40 @@
           id,
           name: p.name,
           isBot: false,
-          cards: p.cards || []
+          cards: p.cards || [],
+          revealed: Boolean(p.revealed)
         }));
         const bots = (room.bots || []).map((b, idx) => ({
           id: b.id || ("bot_" + (idx + 1)),
           name: b.name || ("Bot " + (idx + 1)),
           isBot: true,
-          cards: b.cards || []
+          cards: b.cards || [],
+          revealed: Boolean(b.revealed)
         }));
         return [...humans, ...bots].slice(0, 6);
+      }
+
+      function canSeeCards(seat, room) {
+        if (!seat.cards || !seat.cards.length) return false;
+        if (room.phase === "finished") return true;
+        const ev = evaluateHand(seat.cards);
+        if (ev.isNatural) return true; // 8 သို့မဟုတ် 9 ရရင် Auto လှန်မယ်
+        if (!seat.isBot && seat.id === myId && seat.revealed) return true;
+        return false;
       }
 
       function render(room) {
         latestRoom = room;
         const seats = buildSeats(room);
         const me = seats.find(s => s.id === myId);
+        const myEval = me ? evaluateHand(me.cards) : null;
+
         const canDrawThird = Boolean(
           room.phase === "dealt" &&
           me &&
           me.cards.length === 2 &&
-          !evaluateHand(me.cards).isNatural
+          myEval &&
+          !myEval.isNatural
         );
         document.getElementById("drawThirdBtn").disabled = !canDrawThird;
 
@@ -227,11 +249,11 @@
             }
           }
           const winnerNames = seats.filter(s => winnerIds.includes(s.id)).map(s => s.name).join(", ");
-          document.getElementById("roundBanner").textContent = "🏆 အနိုင်ရသူ: " + winnerNames;
+          document.getElementById("roundBanner").textContent = "🏆 အနိုင်ရသူ: " + winnerNames + " (♠️ > ♥️ > ♦️ > ♣️)";
         } else {
           document.getElementById("roundBanner").textContent =
             room.phase === "dealt"
-              ? "၂ ရွက် ဝေပြီးပါပြီ — ၃ ရွက်မြောက် ဆွဲနိုင်ပါတယ် (၂ ရွက် 8/9 ရပါက တန်းလှန်ပါတယ်)"
+              ? "ကဒ်မှောက်ထားသည် — ကိုယ့်ကဒ်ကို 'ငါ့ကဒ်လှန်မယ်' နှိပ်ကြည့်ပါ (8/9 တန်းလှန် Auto လှန်သည်)"
               : "Bot ထည့်ပြီး (သို့မဟုတ် လူစုံလျှင်) 'ကဒ်ဝေမယ် (၂ ရွက်)' ကို နှိပ်ပါ";
         }
 
@@ -239,20 +261,46 @@
         grid.innerHTML = "";
         seats.forEach(seat => {
           const ev = evaluateHand(seat.cards);
+          const visible = canSeeCards(seat, room);
           const div = document.createElement("div");
           div.className = "seat" + (winnerIds.includes(seat.id) ? " winner" : "");
 
-          const cardsHtml = (seat.cards || [])
-            .map(c => `<div class="playing-card ${c.red ? "red" : ""}">${c.rank}${c.suit}</div>`)
-            .join("");
+          let cardsHtml = '<span style="opacity:.5;font-size:12px;">ကဒ်မရှိသေးပါ</span>';
+          if (seat.cards && seat.cards.length) {
+            if (visible) {
+              cardsHtml = seat.cards
+                .map(c => `<div class="playing-card ${c.red ? "red" : ""}">${c.rank}${c.suit}</div>`)
+                .join("");
+            } else {
+              cardsHtml = seat.cards
+                .map(() => `<div class="playing-card facedown">🂠</div>`)
+                .join("");
+            }
+          }
+
+          const showRevealBtn = Boolean(
+            !seat.isBot &&
+            seat.id === myId &&
+            seat.cards &&
+            seat.cards.length > 0 &&
+            !visible &&
+            room.phase !== "finished"
+          );
+
+          const statusText = !seat.cards || !seat.cards.length
+            ? ""
+            : (visible ? ev.label : "ကဒ်မှောက်ထားသည်");
 
           div.innerHTML = `
             <div class="seat-header">
               <strong>${seat.name}</strong>
               <span class="badge">${seat.isBot ? "🤖 Bot" : "👤 လူ"}</span>
             </div>
-            <div class="cards">${cardsHtml || '<span style="opacity:.5;font-size:12px;">ကဒ်မရှိသေးပါ</span>'}</div>
-            <div class="status">${seat.cards && seat.cards.length ? ev.label : ""}</div>
+            <div class="cards">${cardsHtml}</div>
+            <div class="row" style="justify-content:space-between;">
+              <span class="status">${statusText}</span>
+              ${showRevealBtn ? '<button class="reveal-btn" onclick="window.__skm.revealMine()">🃏 ငါ့ကဒ်လှန်မယ်</button>' : ""}
+            </div>
           `;
           grid.appendChild(div);
         });
@@ -304,7 +352,7 @@
           const roomObj = {
             phase: "waiting",
             deck: [],
-            players: { [myId]: { name: myName, cards: [] } },
+            players: { [myId]: { name: myName, cards: [], revealed: false } },
             bots: []
           };
           currentCode = code;
@@ -337,7 +385,11 @@
               return;
             }
           }
-          humans[myId] = { name: myName, cards: (humans[myId] && humans[myId].cards) || [] };
+          humans[myId] = {
+            name: myName,
+            cards: (humans[myId] && humans[myId].cards) || [],
+            revealed: Boolean(humans[myId] && humans[myId].revealed)
+          };
           currentCode = code;
           document.getElementById("roomInfo").textContent = "Room: " + code;
           await patchRoom(code, { players: humans, bots });
@@ -355,7 +407,7 @@
           const bots = [...(room.bots || [])];
           if (humansCount + bots.length >= 6) return;
           const num = bots.length + 1;
-          bots.push({ id: "bot_" + Date.now() + "_" + num, name: "Bot " + num, cards: [] });
+          bots.push({ id: "bot_" + Date.now() + "_" + num, name: "Bot " + num, cards: [], revealed: false });
           await patchRoom(currentCode, { bots });
         },
 
@@ -378,17 +430,26 @@
           if (!room) return;
           const deck = createDeck();
           const players = Object.assign({}, room.players || {});
-          const bots = (room.bots || []).map(b => Object.assign({}, b, { cards: [] }));
+          const bots = (room.bots || []).map(b => Object.assign({}, b, { cards: [], revealed: false }));
 
           for (const pid of Object.keys(players)) {
-            players[pid] = Object.assign({}, players[pid], { cards: [deck.pop(), deck.pop()] });
+            const c2 = [deck.pop(), deck.pop()];
+            const ev2 = evaluateHand(c2);
+            players[pid] = Object.assign({}, players[pid], {
+              cards: c2,
+              revealed: ev2.isNatural
+            });
           }
+
           for (let i = 0; i < bots.length; i++) {
-            bots[i].cards = [deck.pop(), deck.pop()];
-            const bEval = evaluateHand(bots[i].cards);
+            const bc = [deck.pop(), deck.pop()];
+            let bEval = evaluateHand(bc);
             if (!bEval.isNatural && bEval.score <= 4 && deck.length > 0) {
-              bots[i].cards.push(deck.pop());
+              bc.push(deck.pop());
+              bEval = evaluateHand(bc);
             }
+            bots[i].cards = bc;
+            bots[i].revealed = bEval.isNatural;
           }
 
           await patchRoom(currentCode, {
@@ -399,6 +460,15 @@
           });
         },
 
+        revealMine: async function () {
+          if (!currentCode) return;
+          const room = latestRoom || localRooms[currentCode];
+          if (!room || !room.players || !room.players[myId]) return;
+          const players = Object.assign({}, room.players);
+          players[myId] = Object.assign({}, players[myId], { revealed: true });
+          await patchRoom(currentCode, { players });
+        },
+
         drawThird: async function () {
           if (!currentCode) return;
           const room = latestRoom || localRooms[currentCode];
@@ -406,15 +476,24 @@
           const deck = [...(room.deck || [])];
           const players = Object.assign({}, room.players || {});
           if (!players[myId] || !deck.length) return;
+          const nextCards = [...(players[myId].cards || []), deck.pop()];
           players[myId] = Object.assign({}, players[myId], {
-            cards: [...(players[myId].cards || []), deck.pop()]
+            cards: nextCards,
+            revealed: true
           });
 
           await patchRoom(currentCode, {
-            phase: "finished",
+            phase: "dealt",
             deck,
             players
           });
+        },
+
+        showdown: async function () {
+          if (!currentCode) return;
+          const room = latestRoom || localRooms[currentCode];
+          if (!room) return;
+          await patchRoom(currentCode, { phase: "finished" });
         }
       };
 
