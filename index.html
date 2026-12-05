@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ရှမ်းကိုးမီး ဖဲဝိုင်း (Shared Table)</title>
+  <title>Shan Koe Mee</title>
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <style>
     * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
@@ -42,7 +42,6 @@
       background: #2e7d32;
       color: #fff;
     }
-    button:hover { filter: brightness(1.08); }
     button:disabled { opacity: 0.45; cursor: not-allowed; }
     button.secondary { background: #37474f; }
     button.accent { background: #f9a825; color: #111; }
@@ -85,28 +84,28 @@
 <body>
   <div class="app">
     <div class="card-box">
-      <h2 style="margin:0 0 8px 0;">🃏 ရှမ်းကိုးမီး ဖဲဝိုင်း (Shared Table)</h2>
+      <h2 style="margin:0 0 8px 0;">🃏 Shan Koe Mee (6 Max)</h2>
       <div class="row" style="margin-bottom:8px;">
-        <input id="apiInput" type="text" placeholder="API URL (e.g. http://127.0.0.1:5000)" />
-        <button class="secondary" onclick="SKM.saveApi()">ချိတ်မယ်</button>
+        <input id="apiInput" type="text" placeholder="http://127.0.0.1:5000" />
+        <button class="secondary" onclick="SKM.saveApi()">Connect</button>
       </div>
       <div class="row">
-        <button id="joinBtn" class="accent" onclick="SKM.join()">✅ Join (ဝိုင်းထဲဝင်မယ်)</button>
-        <button class="secondary" onclick="SKM.leave()">ထွက်မယ်</button>
-        <span id="playerInfo" class="badge">ကစားသူ: -</span>
-        <span id="connStatus" class="badge">ချိတ်ဆက်နေသည်...</span>
+        <button id="joinBtn" class="accent" onclick="SKM.join()">Join</button>
+        <button class="secondary" onclick="SKM.leave()">Leave</button>
+        <span id="playerInfo" class="badge">-</span>
+        <span id="connStatus" class="badge">...</span>
       </div>
     </div>
 
     <div class="card-box">
       <div class="row">
-        <button onclick="SKM.addBot()">+ Bot ထည့်</button>
-        <button class="secondary" onclick="SKM.removeBot()">- Bot ဖြုတ်</button>
-        <button class="accent" onclick="SKM.deal()">ကဒ်ဝေမယ် (၂ ရွက်)</button>
-        <button id="drawThirdBtn" disabled onclick="SKM.drawThird()">၃ ရွက်မြောက် ဆွဲမယ်</button>
-        <button class="secondary" onclick="SKM.showdown()">ရလဒ်ကြည့် / အနိုင်ခွဲမယ်</button>
+        <button onclick="SKM.addBot()">+ Bot</button>
+        <button class="secondary" onclick="SKM.removeBot()">- Bot</button>
+        <button class="accent" onclick="SKM.deal()">Deal (2)</button>
+        <button id="drawThirdBtn" disabled onclick="SKM.drawThird()">Draw (3)</button>
+        <button class="secondary" onclick="SKM.showdown()">Showdown</button>
       </div>
-      <div id="roundBanner" class="status" style="margin-top:8px;">ဝိုင်းအခြေအနေ ဖတ်နေသည်...</div>
+      <div id="roundBanner" class="status" style="margin-top:8px;">-</div>
       <div id="seatsGrid" class="seats"></div>
     </div>
   </div>
@@ -135,7 +134,7 @@
         ? ([tgUser.first_name, tgUser.last_name].filter(Boolean).join(" ") || ("User_" + tgUser.id))
         : ("Player_" + guestId);
 
-      document.getElementById("playerInfo").textContent = "ကစားသူ: " + myName;
+      document.getElementById("playerInfo").textContent = myName;
 
       const params = new URLSearchParams(window.location.search);
       const urlApi = params.get("api");
@@ -150,9 +149,8 @@
 
       let latestState = null;
 
-      function setConn(ok, msg) {
-        const el = document.getElementById("connStatus");
-        el.textContent = msg || (ok ? "🟢 Connected" : "🔴 Offline");
+      function setConn(ok) {
+        document.getElementById("connStatus").textContent = ok ? "🟢 Sync" : "🔴 Offline";
       }
 
       function render(st) {
@@ -167,13 +165,13 @@
         const banner = document.getElementById("roundBanner");
         if (st.phase === "finished" && seats.length) {
           const winners = seats.filter(s => s.isWinner).map(s => s.name);
-          banner.textContent = "🏆 အနိုင်ရသူ: " + (winners.length ? winners.join(", ") : "-") + " (♠️ > ♥️ > ♦️ > ♣️)";
+          banner.textContent = "🏆 " + (winners.length ? winners.join(", ") : "-");
         } else if (!seats.length) {
-          banner.textContent = "'Join (ဝိုင်းထဲဝင်မယ်)' ကို နှိပ်ပြီး ဝင်ပါ ကိုကြီး။";
+          banner.textContent = "Join (0/6)";
         } else if (st.phase === "dealt") {
-          banner.textContent = "ကဒ်မှောက်ထားသည် — ကိုယ့်ကဒ်ကို 'ငါ့ကဒ်လှန်မယ်' နှိပ်ကြည့်ပါ (8/9 တန်းလှန် Auto လှန်သည်)";
+          banner.textContent = "Dealt";
         } else {
-          banner.textContent = "ဝိုင်းထဲရှိသူ (" + seats.length + "/6) — Bot ထည့်ပြီး 'ကဒ်ဝေမယ် (၂ ရွက်)' နှိပ်ပါ";
+          banner.textContent = "Players (" + seats.length + "/6)";
         }
 
         const grid = document.getElementById("seatsGrid");
@@ -182,7 +180,7 @@
           const el = document.createElement("div");
           el.className = "seat" + (s.isWinner ? " winner" : "");
 
-          let cHtml = '<span style="opacity:.5;font-size:12px;">ကဒ်မရှိသေးပါ</span>';
+          let cHtml = "";
           if (s.cards && s.cards.length) {
             cHtml = s.cards.map(c => {
               if (c.hidden) return '<div class="playing-card facedown">🂠</div>';
@@ -193,12 +191,12 @@
           el.innerHTML = `
             <div class="seat-header">
               <strong>${s.name}</strong>
-              <span class="badge">${s.isBot ? "🤖 Bot" : "👤 ကစားသူ"}</span>
+              <span class="badge">${s.isBot ? "🤖" : "👤"}</span>
             </div>
             <div class="cards">${cHtml}</div>
             <div class="row" style="justify-content:space-between;">
               <span class="status">${s.label || ""}</span>
-              ${s.canReveal ? '<button class="reveal-btn" onclick="SKM.reveal()">🃏 ငါ့ကဒ်လှန်မယ်</button>' : ""}
+              ${s.canReveal ? '<button class="reveal-btn" onclick="SKM.reveal()">Flip</button>' : ""}
             </div>
           `;
           grid.appendChild(el);
@@ -212,10 +210,10 @@
           const res = await fetch(apiBase + "/api/state?" + q.toString());
           if (!res.ok) throw new Error("HTTP " + res.status);
           const data = await res.json();
-          setConn(true, "🟢 Shared Sync");
+          setConn(true);
           render(data);
         } catch (e) {
-          setConn(false, "🔴 Server မချိတ်မိ");
+          setConn(false);
         }
       }
 
@@ -233,14 +231,14 @@
           });
           const data = await res.json();
           if (!res.ok) {
-            alert(data.error || "Action failed");
+            alert(data.error || "Error");
             return;
           }
-          setConn(true, "🟢 Shared Sync");
+          setConn(true);
           render(data);
         } catch (e) {
-          setConn(false, "🔴 Server မချိတ်မိ");
-          alert("Termux API ကို မချိတ်မိဘူး ကိုကြီး — URL သို့မဟုတ် bot.py ကို စစ်ပါ။");
+          setConn(false);
+          alert("API Offline");
         }
       }
 
